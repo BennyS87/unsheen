@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unsheen</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Unsheen</h1>
+    <p>Rework Suno stems so they stop sounding generated: clean the codec shimmer, replace drums, pull MIDI and add a clean sub, then A/B against the original at matched loudness.</p>
+  </div>
+  <div class="transport">
+    <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 20 20"><path id="pi" d="M5 3l12 7-12 7z"/></svg></button>
+    <span class="time" id="time">0:00.0</span>
+    <div class="ab" role="group" aria-label="Compare">
+      <button id="abA" aria-pressed="false">A Original</button>
+      <button id="abB" class="b" aria-pressed="true">B Reworked</button>
+    </div>
+    <label class="bpm" for="bpm">BPM <input id="bpm" type="number" min="40" max="240" step="0.1" value="120"></label>
+    <label class="bpm" for="down" title="Where beat 1 falls, for the trance gate and synced effects">Downbeat <input id="down" type="number" min="0" max="30" step="0.001" value="0"> s</label>
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="exportBtn">Export</button>
+  </div>
+</header>
+
+<main class="work">
+  <aside class="stems" id="stemsCol">
+    <div class="hd"><h2>Stems</h2><button id="clear" class="tog" style="min-height:32px">Clear</button></div>
+    <div class="list" id="list"></div>
+    <div class="drop" id="drop">Drop Suno stems or a full mix here, or <label for="files">choose files</label>
+      <input id="files" type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" multiple hidden>
+    </div>
+    <p class="sample" id="sampleNote">Showing synthetic demo stems with simulated codec damage. Your own files replace them; nothing leaves your browser.</p>
+  </aside>
+
+  <section class="editor">
+    <div class="vh">
+      <div class="l"><h2 id="selName">–</h2>
+        <select id="selType" aria-label="Stem type"></select>
+        <div class="btns" id="presetBtns"><button data-strength="0.6">Gentle</button><button data-strength="1">Standard</button><button data-strength="1.35">Heavy</button></div>
+      </div>
+      <div class="l">
+        <select id="zoom" aria-label="Zoom"><option value="0">Whole stem</option><option value="30">30 s</option><option value="10">10 s</option><option value="4">4 s</option></select>
+        <div class="btns"><button id="copySet">Copy settings</button><button id="pasteSet">Paste</button></div>
+      </div>
+    </div>
+    <div class="fig" id="fig"><canvas id="spec"></canvas><canvas id="over"></canvas><span class="tag a">A Original</span><span class="tag b">B Reworked</span><span class="busy" id="busy">Reworking…</span></div>
+    <div class="ov" id="ov" title="Click to jump; the window shows the zoomed view"><canvas id="ovc"></canvas></div>
+    <div class="legend"><span><i style="background:#f0b400"></i>Kick hits</span><span><i style="background:#fff;outline:1px solid #888"></i>Snare hits</span><span><i style="background:#4fc3f7"></i>Hat hits</span><span><i style="background:#2be39a"></i>Detected notes, at their pitch</span><span>Space plays, B toggles A/B</span></div>
+    <div class="rack" id="rack"></div>
+  </section>
+</main>
+
+<section class="master" id="masterBand">
+  <div class="mcol">
+    <h2>Master</h2>
+    <div class="mod" id="masterMod"></div>
+    <p class="fine">Preview uses a fast limiter. Export runs a look-ahead, inter-sample-aware limiter and normalises to the loudness target exactly.</p>
+  </div>
+  <div class="rep">
+    <div class="hd"><h2>Sheen index, before and after</h2><button id="reanalyse">Re-analyse mix</button></div>
+    <div class="big"><span class="num a" id="bigA">–</span><span class="arr">→</span><span class="num b" id="bigB">–</span><span class="fine" id="bigNote">Full mix. Lower means fewer codec tells.</span></div>
+    <div class="dumb" id="dumb"></div>
+    <div class="scroll"><table id="metrics"></table></div>
+    <p class="fine">The sheen index is a heuristic made of four measurements: high-frequency flutter (band levels jumping frame to frame), top-end extent, phase drift between left and right in the highs compared with the mids, and punch (crest factor). Use it to compare before and after on the same material, not as a detector score. Stems with little high-frequency content, such as bass, show no index.</p>
+  </div>
+</section>
+
+<dialog id="exportDlg">
+  <h2>Export</h2>
+  <p class="fine" style="margin-top:6px">Mixes and stems render offline through every setting you hear in B.</p>
+  <div class="row" style="margin-top:10px"><label class="lab" for="bits">Format</label><select id="bits"><option value="24">WAV, 24-bit</option><option value="16">WAV, 16-bit dithered</option><option value="mp3">MP3, 320 kbps</option></select><span></span></div>
+  <div class="btns">
+    <button id="exMix">Mastered mix</button>
+    <button id="exStems">Reworked stems</button>
+    <button id="exMidi">MIDI: hits and notes</button>
+    <button id="exSettings">Settings file</button>
+    <button id="exClose">Close</button>
+  </div>
+  <p class="fine" id="exStatus" style="margin-top:10px"></p>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/lame.min.js"></script>
+<script src="js/shared/util.js"></script>
+<script src="js/shared/effects.js"></script>
+<script src="js/shared/knob.js"></script>
+<script src="js/shared/fxui.js"></script>
+<script src="js/shared/synth.js"></script>
+<script src="js/dsp.js"></script>
+<script src="js/worker.js"></script>
+<script src="js/worker-src.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

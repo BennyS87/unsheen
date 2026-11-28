@@ -1,0 +1,95 @@
+{
+  "name": "unsheen",
+  "productName": "Unsheen",
+  "version": "1.0.0",
+  "description": "Unsheen - rework Suno stems: clean the codec sheen, replace drums, resynth basslines, effects, A/B and export",
+  "main": "main.js",
+  "author": "Ben Skirth",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "prepare": "node scripts/gen-worker.js",
+    "dist:mac": "node scripts/gen-worker.js && electron-builder --mac --publish never",
+    "dist:win": "node scripts/gen-worker.js && electron-builder --win --publish never",
+    "test": "node scripts/gen-worker.js && node test/dsp.test.js && node test/worker.test.js"
+  },
+  "build": {
+    "appId": "com.benskirth.unsheen",
+    "productName": "Unsheen",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "package.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "unsheen",
+        "name": "Unsheen Project",
+        "role": "Editor"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Unsheen does not record from the microphone."
+      }
+    },
+    "dmg": {
+      "artifactName": "Unsheen-${version}-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Unsheen-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Unsheen-Portable-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.3.2",
+    "electron-builder": "^26.0.0"
+  }
+}
